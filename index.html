@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>FaceHour - Video Chat</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>FaceHour</h1>
+            <div id="connection-status" class="status disconnected">Disconnected</div>
+        </header>
+
+        <div id="setup-screen" class="screen active">
+            <div class="setup-content">
+                <h2>Start Video Chat</h2>
+                <input type="text" id="room-input" placeholder="Enter room name" autocomplete="off">
+                <input type="text" id="name-input" placeholder="Your name (optional)" autocomplete="off">
+                <button id="join-btn" class="btn-primary">Join Room</button>
+                <div class="info">
+                    <p>Share the room name with someone to start chatting</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="chat-screen" class="screen">
+            <div class="video-container">
+                <div class="video-wrapper">
+                    <video id="remote-video" autoplay playsinline></video>
+                    <div id="remote-name" class="video-label">Waiting for peer...</div>
+                </div>
+                <div class="video-wrapper local">
+                    <video id="local-video" autoplay playsinline muted></video>
+                    <div id="local-name" class="video-label">You</div>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chat-messages"></div>
+
+            <div class="controls">
+                <div class="input-group">
+                    <input type="text" id="message-input" placeholder="Type a message..." autocomplete="off">
+                    <button id="send-btn" class="btn-send">Send</button>
+                </div>
+                <div class="button-group">
+                    <button id="mute-btn" class="btn-control">
+                        <span class="icon">🎤</span>
+                    </button>
+                    <button id="video-btn" class="btn-control">
+                        <span class="icon">📹</span>
+                    </button>
+                    <button id="leave-btn" class="btn-danger">Leave</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

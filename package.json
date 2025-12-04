@@ -1,0 +1,20 @@
+{
+  "name": "facehour",
+  "version": "1.0.0",
+  "description": "Simple video chat application for two users",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "video-chat",
+    "webrtc",
+    "websocket"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.14.2"
+  }
+}
