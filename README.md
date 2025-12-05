@@ -15,9 +15,25 @@ A simple peer-to-peer video chat application that allows two users to have a vid
 
 ## Requirements
 
-- Node.js (v12 or higher)
+- Node.js (v14 or higher)
 - Modern web browser with WebRTC support
-- HTTPS recommended for production (required for camera/microphone access on mobile)
+- **HTTPS required for production** (mandatory for camera/microphone access on mobile browsers)
+
+## Mobile Browser Compatibility
+
+This application is optimized for mobile browsers with robust permission handling:
+
+- ✅ **Safari iOS 14+** (Primary support)
+- ✅ **Chrome Mobile 90+** (Android)
+- ✅ **Firefox Mobile 90+** (Android)
+
+### Important: HTTPS Requirement
+
+**Camera and microphone access requires HTTPS** (except on localhost). Mobile browsers will block media access over HTTP connections.
+
+For local testing with mobile devices:
+- Use ngrok: `ngrok http 8080` to get an HTTPS URL
+- Or set up local SSL certificate (see Development section)
 
 ## Installation
 
@@ -77,17 +93,111 @@ http://localhost:8080
 ## Deployment Notes
 
 For production deployment:
-1. Use HTTPS (required for camera/microphone access)
-2. Consider using a TURN server for better connectivity (when direct P2P fails)
-3. Set appropriate PORT environment variable
-4. Configure firewall to allow WebSocket connections
+
+1. **HTTPS is MANDATORY** - Camera/microphone access requires secure context:
+   ```bash
+   # Option 1: Use a reverse proxy (nginx, Apache)
+   # Option 2: Update server.js to use HTTPS directly
+   # Option 3: Deploy to platforms with automatic HTTPS (Heroku, Vercel, etc.)
+   ```
+
+2. **Environment Configuration:**
+   ```bash
+   export PORT=8080  # Set your port
+   export NODE_ENV=production
+   ```
+
+3. **Consider using a TURN server** for better connectivity when direct P2P fails:
+   - Update `config.iceServers` in app.js
+   - Add TURN server credentials for NAT traversal
+
+4. **Firewall Configuration:**
+   - Allow WebSocket connections on your server port
+   - Allow HTTPS traffic (port 443)
+   - Configure CORS if needed
+
+5. **Security Considerations:**
+   - Use strong SSL/TLS certificates
+   - Implement rate limiting for WebSocket connections
+   - Consider adding authentication for room access
+   - Monitor for abuse and implement room expiration
+
+### Local HTTPS Setup for Testing
+
+**Option 1: Using ngrok (easiest):**
+```bash
+npm install -g ngrok
+npm start
+# In another terminal:
+ngrok http 8080
+# Use the https:// URL provided by ngrok on your mobile device
+```
+
+**Option 2: Self-signed certificate:**
+```bash
+openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes
+# Update server.js to use HTTPS with the generated certificates
+```
 
 ## Browser Support
 
 - ✅ Chrome/Edge (Desktop & Mobile)
-- ✅ Safari (Desktop & iOS)
+- ✅ Safari (Desktop & iOS 14+)
 - ✅ Firefox (Desktop & Mobile)
 - ✅ Opera (Desktop & Mobile)
+
+## Troubleshooting
+
+### Camera/Microphone Permissions
+
+If you're having trouble accessing your camera or microphone:
+
+**On Safari iOS:**
+1. Open iPhone Settings
+2. Scroll down and tap Safari
+3. Tap Camera or Microphone
+4. Select "Allow" for this website
+5. Reload the page and try again
+
+**On Chrome Mobile:**
+1. Tap the lock icon in the address bar
+2. Tap Site settings
+3. Change Camera and Microphone to "Allow"
+4. Reload the page
+
+**On Firefox Mobile:**
+1. Tap the menu button (three dots)
+2. Tap Settings → Site permissions
+3. Find this site and change permissions
+4. Reload the page
+
+### Common Issues
+
+**"Secure Connection Required" Error:**
+- Make sure you're accessing the site via `https://` not `http://`
+- Use ngrok or SSL certificate for local testing on mobile devices
+
+**"Device Not Found" Error:**
+- Check that your device has a working camera and microphone
+- Close other apps that might be using the camera
+- Restart your device if the issue persists
+
+**"Device In Use" Error:**
+- Close other browser tabs using camera/microphone
+- Close other applications that might be using the camera (FaceTime, Zoom, etc.)
+- Restart your browser
+
+**Video doesn't start:**
+- Make sure you're on HTTPS (required for mobile)
+- Check browser permissions are granted
+- Try a different browser
+- Clear browser cache and reload
+
+**Connection issues:**
+- Check your internet connection
+- Ensure both users are in the same room
+- Try refreshing the page
+- Check that WebSocket connection isn't blocked by firewall
 
 ## Limitations
 

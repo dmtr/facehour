@@ -58,6 +58,41 @@
         </div>
     </div>
 
+    <!-- Permission Error Modal -->
+    <div id="permission-error-modal" class="modal hidden" role="dialog" aria-labelledby="error-title" aria-describedby="error-message" aria-modal="true">
+        <div class="modal-content" role="document">
+            <div class="error-icon" aria-hidden="true">📷</div>
+            <h2 id="error-title" class="error-title">Error</h2>
+            <p id="error-message" class="error-message"></p>
+            
+            <div id="error-instructions" class="error-instructions hidden">
+                <h3>How to fix:</h3>
+                <ol id="instruction-steps"></ol>
+            </div>
+            
+            <div class="error-actions">
+                <button id="retry-permission-btn" class="btn-primary" aria-label="Try requesting permissions again">Try Again</button>
+                <button id="close-error-btn" class="btn-secondary" aria-label="Close error dialog">Cancel</button>
+            </div>
+            
+            <details class="error-details">
+                <summary>Technical details</summary>
+                <pre id="error-technical-details"></pre>
+            </details>
+        </div>
+    </div>
+
+    <!-- HTTPS Warning Banner -->
+    <div id="https-warning" class="warning-banner hidden" role="alert" aria-live="assertive">
+        <span class="warning-icon" aria-hidden="true">🔒</span>
+        <span class="warning-message">
+            Secure connection required. Please use <strong>https://</strong>
+        </span>
+    </div>
+
+    <!-- Partial Permission Notice -->
+    <div id="partial-permission-notice" class="partial-notice hidden" role="status" aria-live="polite"></div>
+
     <script src="app.js"></script>
 </body>
 </html>
