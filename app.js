@@ -527,7 +527,7 @@ class VideoChat {
 
     connectSignaling() {
         const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${wsProtocol}//${window.location.hostname}:${window.location.port || 8080}`;
+        const wsUrl = `${wsProtocol}//${window.location.hostname}:${window.location.port || 9080}`;
         
         this.signalingSocket = new WebSocket(wsUrl);
         
