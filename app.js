@@ -37,7 +37,17 @@ class VideoChat {
             muteBtn: document.getElementById('mute-btn'),
             videoBtn: document.getElementById('video-btn'),
             leaveBtn: document.getElementById('leave-btn'),
-            connectionStatus: document.getElementById('connection-status')
+            connectionStatus: document.getElementById('connection-status'),
+            errorModal: document.getElementById('permission-error-modal'),
+            errorTitle: document.getElementById('error-title'),
+            errorMessage: document.getElementById('error-message'),
+            errorInstructions: document.getElementById('error-instructions'),
+            instructionSteps: document.getElementById('instruction-steps'),
+            errorTechnicalDetails: document.getElementById('error-technical-details'),
+            retryPermissionBtn: document.getElementById('retry-permission-btn'),
+            closeErrorBtn: document.getElementById('close-error-btn'),
+            httpsWarning: document.getElementById('https-warning'),
+            partialPermissionNotice: document.getElementById('partial-permission-notice')
         };
     }
 
@@ -56,35 +66,109 @@ class VideoChat {
         this.elements.muteBtn.addEventListener('click', () => this.toggleAudio());
         this.elements.videoBtn.addEventListener('click', () => this.toggleVideo());
         this.elements.leaveBtn.addEventListener('click', () => this.leaveRoom());
+        
+        if (this.elements.retryPermissionBtn) {
+            this.elements.retryPermissionBtn.addEventListener('click', () => this.retryPermission());
+        }
+        if (this.elements.closeErrorBtn) {
+            this.elements.closeErrorBtn.addEventListener('click', () => this.closeError());
+        }
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.elements.errorModal && 
+                !this.elements.errorModal.classList.contains('hidden')) {
+                this.closeError();
+            }
+        });
     }
 
-    async joinRoom() {
-        const roomId = this.elements.roomInput.value.trim();
-        if (!roomId) {
-            alert('Please enter a room name');
-            return;
+    detectBrowser() {
+        const ua = navigator.userAgent;
+        const isIOS = /iPhone|iPad|iPod/.test(ua);
+        const isSafari = /Safari/.test(ua) && !/Chrome/.test(ua);
+        const isChrome = /Chrome/.test(ua);
+        const isFirefox = /Firefox/.test(ua);
+        
+        return {
+            name: isIOS && isSafari ? 'Safari iOS' : 
+                  isChrome ? 'Chrome' : 
+                  isFirefox ? 'Firefox' : 'Unknown',
+            isIOS,
+            isMobile: /iPhone|iPad|iPod|Android/i.test(ua),
+            supportsPermissionsAPI: !!navigator.permissions,
+            isSecureContext: location.protocol === 'https:' || 
+                            location.hostname === 'localhost' ||
+                            location.hostname === '127.0.0.1',
+            userAgent: ua
+        };
+    }
+
+    validateSecureContext() {
+        const isLocalhost = location.hostname === 'localhost' || 
+                           location.hostname === '127.0.0.1' ||
+                           location.hostname === '[::1]';
+        const isHTTPS = location.protocol === 'https:';
+        
+        if (!isHTTPS && !isLocalhost) {
+            return {
+                valid: false,
+                error: 'Camera and microphone access requires a secure (HTTPS) connection. ' +
+                       'Please access this site using https:// instead of http://'
+            };
         }
+        
+        return { valid: true };
+    }
 
-        this.roomId = roomId;
-        this.userName = this.elements.nameInput.value.trim() || 'Anonymous';
-        this.elements.localName.textContent = this.userName;
-
+    async checkPermissions() {
+        if (!navigator.permissions) {
+            return {
+                camera: 'prompt',
+                microphone: 'prompt',
+                lastChecked: Date.now(),
+                browserSupportsPermissionsAPI: false,
+                hasActiveStream: !!this.localStream
+            };
+        }
+        
         try {
-            await this.startLocalStream();
-            this.connectSignaling();
-            this.switchScreen('chat');
+            const [cameraResult, micResult] = await Promise.all([
+                navigator.permissions.query({ name: 'camera' }).catch(() => null),
+                navigator.permissions.query({ name: 'microphone' }).catch(() => null)
+            ]);
+            
+            return {
+                camera: cameraResult?.state || 'unknown',
+                microphone: micResult?.state || 'unknown',
+                lastChecked: Date.now(),
+                browserSupportsPermissionsAPI: true,
+                hasActiveStream: !!this.localStream
+            };
         } catch (error) {
-            console.error('Error joining room:', error);
-            alert('Failed to access camera/microphone. Please grant permissions and try again.');
+            console.warn('Permission check failed:', error);
+            return {
+                camera: 'unknown',
+                microphone: 'unknown',
+                lastChecked: Date.now(),
+                browserSupportsPermissionsAPI: false,
+                hasActiveStream: !!this.localStream
+            };
         }
     }
 
-    async startLocalStream() {
-        const constraints = {
+    getMediaConstraints(minimal = false) {
+        if (minimal) {
+            return { video: true, audio: true };
+        }
+        
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        
+        return {
             video: {
                 facingMode: 'user',
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
+                width: { ideal: isMobile ? 640 : 1280 },
+                height: { ideal: isMobile ? 480 : 720 },
+                frameRate: { ideal: isMobile ? 24 : 30 }
             },
             audio: {
                 echoCancellation: true,
@@ -92,9 +176,353 @@ class VideoChat {
                 autoGainControl: true
             }
         };
+    }
 
-        this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
-        this.elements.localVideo.srcObject = this.localStream;
+    handlePermissionError(error) {
+        const browser = this.detectBrowser();
+        
+        const errorMap = {
+            'NotAllowedError': {
+                name: 'Permission Denied',
+                message: 'Camera and microphone access was denied. We need these permissions for video chat.',
+                instructions: {
+                    'Safari iOS': [
+                        'Open iPhone Settings',
+                        'Scroll down and tap Safari',
+                        'Tap Camera or Microphone',
+                        'Select "Allow" for this website'
+                    ],
+                    'Chrome': [
+                        'Tap the lock icon in the address bar',
+                        'Tap Site settings',
+                        'Change Camera and Microphone to "Allow"',
+                        'Reload the page'
+                    ],
+                    'Firefox': [
+                        'Tap the menu button (three dots)',
+                        'Tap Settings → Site permissions',
+                        'Find this site and change permissions',
+                        'Reload the page'
+                    ]
+                },
+                isRecoverable: true,
+                requiresHTTPS: false
+            },
+            'NotFoundError': {
+                name: 'Device Not Found',
+                message: 'No camera or microphone was found on your device.',
+                instructions: {
+                    'Safari iOS': [
+                        'Check that your device has a working camera and microphone',
+                        'Try closing other apps that might be using the camera',
+                        'Restart your device if the issue persists'
+                    ],
+                    'Chrome': ['Check device hardware', 'Close other apps using camera/microphone'],
+                    'Firefox': ['Check device hardware', 'Close other apps using camera/microphone']
+                },
+                isRecoverable: false,
+                requiresHTTPS: false
+            },
+            'NotReadableError': {
+                name: 'Device In Use',
+                message: 'Your camera or microphone is being used by another application.',
+                instructions: {
+                    'Safari iOS': [
+                        'Close other apps that might be using the camera or microphone',
+                        'If in a call, end it and try again',
+                        'Restart your browser if the issue persists'
+                    ],
+                    'Chrome': ['Close other tabs using camera/microphone', 'Close other apps'],
+                    'Firefox': ['Close other tabs using camera/microphone', 'Close other apps']
+                },
+                isRecoverable: true,
+                requiresHTTPS: false
+            },
+            'SecurityError': {
+                name: 'Secure Connection Required',
+                message: 'Camera and microphone access requires a secure HTTPS connection.',
+                instructions: {
+                    'Safari iOS': [
+                        'Make sure the URL starts with "https://"',
+                        'Contact the site administrator if HTTPS is not available'
+                    ],
+                    'Chrome': ['Change URL to https://', 'Contact site administrator'],
+                    'Firefox': ['Change URL to https://', 'Contact site administrator']
+                },
+                isRecoverable: true,
+                requiresHTTPS: true
+            },
+            'OverconstrainedError': {
+                name: 'Settings Not Supported',
+                message: 'Your device does not support the requested video/audio settings.',
+                instructions: {
+                    'Safari iOS': ['Lower quality settings will be used automatically'],
+                    'Chrome': ['Lower quality settings will be used automatically'],
+                    'Firefox': ['Lower quality settings will be used automatically']
+                },
+                isRecoverable: true,
+                requiresHTTPS: false
+            }
+        };
+        
+        const errorInfo = errorMap[error.name] || {
+            name: 'Unknown Error',
+            message: 'An unexpected error occurred while accessing camera/microphone.',
+            instructions: {
+                'Safari iOS': ['Try reloading the page', 'Try a different browser'],
+                'Chrome': ['Try reloading the page', 'Check browser permissions'],
+                'Firefox': ['Try reloading the page', 'Check browser permissions']
+            },
+            isRecoverable: true,
+            requiresHTTPS: false
+        };
+        
+        return {
+            type: error.name,
+            name: errorInfo.name,
+            message: errorInfo.message,
+            technicalDetails: error.message,
+            browserType: browser.name,
+            browserInstructions: errorInfo.instructions[browser.name] || errorInfo.instructions['Chrome'],
+            isRecoverable: errorInfo.isRecoverable,
+            requiresHTTPS: errorInfo.requiresHTTPS,
+            timestamp: Date.now()
+        };
+    }
+
+    showError(errorContext) {
+        if (!this.elements.errorModal) return;
+        
+        const icon = errorContext.requiresHTTPS ? '🔒' : '📷';
+        const errorIcon = document.querySelector('.error-icon');
+        if (errorIcon) errorIcon.textContent = icon;
+        
+        if (this.elements.errorTitle) {
+            this.elements.errorTitle.textContent = errorContext.name || 'Error';
+        }
+        if (this.elements.errorMessage) {
+            this.elements.errorMessage.textContent = errorContext.message;
+        }
+        
+        if (errorContext.browserInstructions && errorContext.browserInstructions.length > 0) {
+            if (this.elements.instructionSteps) {
+                this.elements.instructionSteps.innerHTML = errorContext.browserInstructions
+                    .map(step => `<li>${step}</li>`)
+                    .join('');
+            }
+            if (this.elements.errorInstructions) {
+                this.elements.errorInstructions.classList.remove('hidden');
+            }
+        } else if (this.elements.errorInstructions) {
+            this.elements.errorInstructions.classList.add('hidden');
+        }
+        
+        if (this.elements.errorTechnicalDetails && (errorContext.technicalDetails || errorContext.type)) {
+            this.elements.errorTechnicalDetails.textContent = 
+                `Error Type: ${errorContext.type || 'Unknown'}\n` +
+                `Message: ${errorContext.technicalDetails || 'No additional details'}\n` +
+                `Browser: ${errorContext.browserType || 'Unknown'}\n` +
+                `Timestamp: ${new Date(errorContext.timestamp || Date.now()).toISOString()}`;
+        }
+        
+        if (this.elements.retryPermissionBtn) {
+            this.elements.retryPermissionBtn.style.display = 
+                errorContext.isRecoverable ? 'block' : 'none';
+        }
+        
+        this.elements.errorModal.classList.remove('hidden');
+        
+        this.previousActiveElement = document.activeElement;
+        
+        setTimeout(() => {
+            if (errorContext.isRecoverable && this.elements.retryPermissionBtn) {
+                this.elements.retryPermissionBtn.focus();
+            } else if (this.elements.closeErrorBtn) {
+                this.elements.closeErrorBtn.focus();
+            }
+        }, 100);
+        
+        if (errorContext.requiresHTTPS && this.elements.httpsWarning) {
+            this.elements.httpsWarning.classList.remove('hidden');
+        }
+        
+        this.currentError = errorContext;
+        
+        console.error('Permission error:', errorContext);
+    }
+
+    closeError() {
+        if (this.elements.errorModal) {
+            this.elements.errorModal.classList.add('hidden');
+        }
+        this.currentError = null;
+        
+        if (this.previousActiveElement) {
+            this.previousActiveElement.focus();
+            this.previousActiveElement = null;
+        }
+    }
+
+    async retryPermission() {
+        this.closeError();
+        await this.joinRoom();
+    }
+
+    getStreamState() {
+        if (!this.localStream) {
+            return {
+                stream: null,
+                hasVideo: false,
+                hasAudio: false,
+                isVideoMuted: false,
+                isAudioMuted: false,
+                videoDeviceId: null,
+                audioDeviceId: null,
+                startTime: 0
+            };
+        }
+        
+        const videoTracks = this.localStream.getVideoTracks();
+        const audioTracks = this.localStream.getAudioTracks();
+        
+        return {
+            stream: this.localStream,
+            hasVideo: videoTracks.length > 0 && videoTracks[0].readyState === 'live',
+            hasAudio: audioTracks.length > 0 && audioTracks[0].readyState === 'live',
+            isVideoMuted: this.isVideoMuted,
+            isAudioMuted: this.isAudioMuted,
+            videoDeviceId: videoTracks[0]?.getSettings().deviceId || null,
+            audioDeviceId: audioTracks[0]?.getSettings().deviceId || null,
+            startTime: Date.now()
+        };
+    }
+
+    showPartialPermissionNotice(mode) {
+        const message = mode === 'audio-only' 
+            ? '⚠️ Camera is not available. Video will be disabled.'
+            : '⚠️ Microphone is not available. Audio will be muted.';
+        
+        console.warn('Partial permissions:', message);
+        
+        if (this.elements.partialPermissionNotice) {
+            this.elements.partialPermissionNotice.textContent = message;
+            this.elements.partialPermissionNotice.classList.remove('hidden');
+            
+            setTimeout(() => {
+                if (this.elements.partialPermissionNotice) {
+                    this.elements.partialPermissionNotice.classList.add('hidden');
+                }
+            }, 5000);
+        }
+    }
+
+    async joinRoom() {
+        const roomId = this.elements.roomInput.value.trim();
+        if (!roomId) {
+            this.showError({ 
+                name: 'Room Name Required',
+                message: 'Please enter a room name',
+                isRecoverable: true,
+                requiresHTTPS: false,
+                browserInstructions: []
+            });
+            return;
+        }
+
+        this.roomId = roomId;
+        this.userName = this.elements.nameInput.value.trim() || 'Anonymous';
+        this.elements.localName.textContent = this.userName;
+
+        const browser = this.detectBrowser();
+        console.log('Browser detected:', browser);
+
+        const secureCheck = this.validateSecureContext();
+        console.log('Secure context:', secureCheck);
+        
+        if (!secureCheck.valid) {
+            this.showError({ 
+                name: 'Secure Connection Required',
+                message: secureCheck.error,
+                requiresHTTPS: true,
+                isRecoverable: true,
+                browserType: browser.name,
+                browserInstructions: [
+                    'Use https:// instead of http://',
+                    'Contact the site administrator for HTTPS setup'
+                ]
+            });
+            return;
+        }
+
+        const permissionState = await this.checkPermissions();
+        console.log('Permission state:', permissionState);
+
+        this.elements.joinBtn.disabled = true;
+        this.elements.joinBtn.textContent = 'Requesting permissions...';
+
+        try {
+            const result = await this.startLocalStream();
+            console.log('Stream started:', this.getStreamState());
+            
+            this.connectSignaling();
+            this.switchScreen('chat');
+        } catch (error) {
+            console.error('Error joining room:', error);
+            const errorContext = this.handlePermissionError(error);
+            this.showError(errorContext);
+        } finally {
+            this.elements.joinBtn.disabled = false;
+            this.elements.joinBtn.textContent = 'Join Room';
+        }
+    }
+
+    async startLocalStream() {
+        const constraints = this.getMediaConstraints();
+        console.log('Requesting media with constraints:', constraints);
+        
+        try {
+            this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+            this.elements.localVideo.srcObject = this.localStream;
+            return { success: true, stream: this.localStream };
+        } catch (error) {
+            console.error('getUserMedia error:', error.name, error.message);
+            
+            if (error.name === 'OverconstrainedError') {
+                console.log('Trying minimal constraints...');
+                const minimalConstraints = this.getMediaConstraints(true);
+                try {
+                    this.localStream = await navigator.mediaDevices.getUserMedia(minimalConstraints);
+                    this.elements.localVideo.srcObject = this.localStream;
+                    return { success: true, stream: this.localStream };
+                } catch (minimalError) {
+                    throw minimalError;
+                }
+            }
+            
+            if (error.name === 'NotAllowedError') {
+                console.log('Trying partial permissions...');
+                
+                try {
+                    this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    this.elements.localVideo.srcObject = this.localStream;
+                    this.showPartialPermissionNotice('audio-only');
+                    return { success: true, stream: this.localStream, partial: 'audio-only' };
+                } catch (audioError) {
+                    try {
+                        this.localStream = await navigator.mediaDevices.getUserMedia({ 
+                            video: constraints.video 
+                        });
+                        this.elements.localVideo.srcObject = this.localStream;
+                        this.showPartialPermissionNotice('video-only');
+                        return { success: true, stream: this.localStream, partial: 'video-only' };
+                    } catch (videoError) {
+                        throw error;
+                    }
+                }
+            }
+            
+            throw error;
+        }
     }
 
     connectSignaling() {

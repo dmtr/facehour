@@ -4,6 +4,7 @@ const path = require('path');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 9080;
+const HOSTNAME = 'localhost';
 
 const mimeTypes = {
     '.html': 'text/html',
@@ -154,7 +155,7 @@ wss.on('connection', (ws) => {
     });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOSTNAME, () => {
     console.log(`Server running at http://localhost:${PORT}/`);
     console.log(`WebSocket server is ready`);
 });
