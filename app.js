@@ -59,6 +59,12 @@ class VideoChat {
         this.elements.nameInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.joinRoom();
         });
+        
+        // Auto-join default room on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => this.joinRoom(), 500);
+        });
+        
         this.elements.sendBtn.addEventListener('click', () => this.sendMessage());
         this.elements.messageInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.sendMessage();
