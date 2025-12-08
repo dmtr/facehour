@@ -4,7 +4,7 @@ const path = require('path');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 9080;
-const HOSTNAME = 'localhost';
+const HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
 
 const mimeTypes = {
     '.html': 'text/html',
