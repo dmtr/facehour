@@ -12,6 +12,8 @@ A simple peer-to-peer video chat application that allows two users to have a vid
 - 🔒 Room-based connections (share room name to connect)
 - 🌐 Uses WebRTC for peer-to-peer connections
 - 📡 WebSocket signaling server for connection establishment
+- 🚀 Auto-join feature for instant connections
+- 🐳 Docker support with Caddy reverse proxy
 
 ## Requirements
 
@@ -37,6 +39,22 @@ For local testing with mobile devices:
 
 ## Installation
 
+### Option 1: Docker (Recommended)
+
+1. Build and start with Docker Compose:
+```bash
+docker-compose up -d
+```
+
+2. Open your browser and navigate to:
+```
+http://localhost:80
+```
+
+The app runs behind a Caddy reverse proxy for production-ready deployment.
+
+### Option 2: Node.js
+
 1. Install dependencies:
 ```bash
 npm install
@@ -55,9 +73,10 @@ http://localhost:8080
 ## How to Use
 
 1. **Join a Room:**
-   - Enter a room name (e.g., "my-meeting-room")
+   - The app auto-joins a default room on page load
+   - Alternatively, enter a custom room name (e.g., "my-meeting-room")
    - Optionally enter your name
-   - Click "Join Room"
+   - Click "Join Room" (or wait for auto-join)
    - Grant camera and microphone permissions when prompted
 
 2. **Connect with Another User:**
@@ -92,18 +111,46 @@ http://localhost:8080
 
 ## Deployment Notes
 
-For production deployment:
+### Docker Deployment (Recommended)
+
+The application includes Docker support with Caddy as a reverse proxy:
+
+```bash
+# Build and start the containers
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop the containers
+docker-compose down
+```
+
+**Docker Configuration:**
+- App runs on internal port 9080
+- Caddy reverse proxy on ports 80/443
+- Automatic HTTPS with Caddy (configure domain in Caddyfile)
+- Persistent SSL certificate storage via Docker volumes
+
+**To enable HTTPS with your domain:**
+1. Update `Caddyfile` with your domain name
+2. Ensure DNS points to your server
+3. Caddy will automatically obtain SSL certificates from Let's Encrypt
+
+### Manual Deployment
+
+For production deployment without Docker:
 
 1. **HTTPS is MANDATORY** - Camera/microphone access requires secure context:
    ```bash
-   # Option 1: Use a reverse proxy (nginx, Apache)
+   # Option 1: Use a reverse proxy (nginx, Apache, Caddy)
    # Option 2: Update server.js to use HTTPS directly
    # Option 3: Deploy to platforms with automatic HTTPS (Heroku, Vercel, etc.)
    ```
 
 2. **Environment Configuration:**
    ```bash
-   export PORT=8080  # Set your port
+   export PORT=9080  # Set your port
    export NODE_ENV=production
    ```
 
