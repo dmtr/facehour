@@ -1,5 +1,6 @@
 {$DOMAIN:localhost} {
-    handle_path /facehour* {
+    handle /facehour* {
+        uri strip_prefix /facehour
         reverse_proxy facehour:9080 {
             header_up Host {host}
             header_up X-Real-IP {remote}
