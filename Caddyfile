@@ -1,4 +1,4 @@
-:80 {
+dmtr.dev {
     reverse_proxy facehour:9080 {
         header_up Host {host}
         header_up X-Real-IP {remote}
