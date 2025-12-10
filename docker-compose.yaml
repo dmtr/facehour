@@ -16,6 +16,7 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./root-index.html:/srv/index.html
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped
