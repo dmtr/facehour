@@ -2,6 +2,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const WebSocket = require('ws');
+const auth = require('./auth');
+const url = require('url');
 
 const PORT = process.env.PORT || 9080;
 const HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
@@ -18,32 +20,174 @@ const mimeTypes = {
     '.ico': 'image/x-icon'
 };
 
-const server = http.createServer((req, res) => {
-    let filePath = '.' + req.url;
-    if (filePath === './') {
-        filePath = './index.html';
-    }
-
-    const extname = String(path.extname(filePath)).toLowerCase();
-    const contentType = mimeTypes[extname] || 'application/octet-stream';
-
-    fs.readFile(filePath, (error, content) => {
-        if (error) {
-            if (error.code === 'ENOENT') {
-                res.writeHead(404, { 'Content-Type': 'text/html' });
-                res.end('<h1>404 Not Found</h1>', 'utf-8');
-            } else {
-                res.writeHead(500);
-                res.end('Server Error: ' + error.code);
+function parseCookies(cookieHeader) {
+    const cookies = {};
+    if (cookieHeader) {
+        cookieHeader.split(';').forEach(cookie => {
+            const parts = cookie.trim().split('=');
+            if (parts.length === 2) {
+                cookies[parts[0]] = parts[1];
             }
-        } else {
-            res.writeHead(200, { 'Content-Type': contentType });
-            res.end(content, 'utf-8');
+        });
+    }
+    return cookies;
+}
+
+function getSessionFromRequest(req) {
+    const cookies = parseCookies(req.headers.cookie);
+    return cookies.session || null;
+}
+
+function requireAuth(req, res, callback) {
+    const sessionId = getSessionFromRequest(req);
+    if (!sessionId) {
+        return false;
+    }
+    
+    const session = auth.verifySession(sessionId);
+    if (!session || !session.isAdmin) {
+        return false;
+    }
+    
+    callback(session);
+    return true;
+}
+
+const server = http.createServer((req, res) => {
+    const parsedUrl = url.parse(req.url, true);
+    const pathname = parsedUrl.pathname;
+    
+    // Login endpoint - POST /login
+    if (pathname === '/login' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => body += chunk.toString());
+        req.on('end', () => {
+            try {
+                const { username, password } = JSON.parse(body);
+                const user = auth.verifyUser(username, password);
+                
+                if (!user || !user.isAdmin) {
+                    res.writeHead(401, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Invalid credentials' }));
+                    return;
+                }
+                
+                const sessionId = auth.createSession(user.id);
+                const isSecure = req.headers['x-forwarded-proto'] === 'https';
+                
+                res.writeHead(200, { 
+                    'Content-Type': 'application/json',
+                    'Set-Cookie': `session=${sessionId}; HttpOnly; Path=/; Max-Age=86400${isSecure ? '; Secure' : ''}`
+                });
+                res.end(JSON.stringify({ success: true, username: user.username }));
+            } catch (error) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Invalid request' }));
+            }
+        });
+        return;
+    }
+    
+    // Logout endpoint - POST /logout
+    if (pathname === '/logout' && req.method === 'POST') {
+        const sessionId = getSessionFromRequest(req);
+        if (sessionId) {
+            auth.deleteSession(sessionId);
         }
+        
+        res.writeHead(200, { 
+            'Content-Type': 'application/json',
+            'Set-Cookie': 'session=; HttpOnly; Path=/; Max-Age=0'
+        });
+        res.end(JSON.stringify({ success: true }));
+        return;
+    }
+    
+    // Login page - accessible without auth
+    if (pathname === '/login' || pathname === '/login.html') {
+        fs.readFile('./login.html', (error, content) => {
+            if (error) {
+                res.writeHead(404, { 'Content-Type': 'text/html' });
+                res.end('<h1>404 Not Found</h1>');
+            } else {
+                res.writeHead(200, { 'Content-Type': 'text/html' });
+                res.end(content, 'utf-8');
+            }
+        });
+        return;
+    }
+    
+    // Login page assets - accessible without auth
+    if (pathname === '/login.css' || pathname === '/login.js') {
+        let filePath = '.' + pathname;
+        const extname = String(path.extname(filePath)).toLowerCase();
+        const contentType = mimeTypes[extname] || 'application/octet-stream';
+        
+        fs.readFile(filePath, (error, content) => {
+            if (error) {
+                res.writeHead(404, { 'Content-Type': 'text/html' });
+                res.end('<h1>404 Not Found</h1>');
+            } else {
+                res.writeHead(200, { 'Content-Type': contentType });
+                res.end(content, 'utf-8');
+            }
+        });
+        return;
+    }
+    
+    // All other routes require authentication
+    const authenticated = requireAuth(req, res, (session) => {
+        let filePath = '.' + pathname;
+        if (filePath === './') {
+            filePath = './index.html';
+        }
+
+        const extname = String(path.extname(filePath)).toLowerCase();
+        const contentType = mimeTypes[extname] || 'application/octet-stream';
+
+        fs.readFile(filePath, (error, content) => {
+            if (error) {
+                if (error.code === 'ENOENT') {
+                    res.writeHead(404, { 'Content-Type': 'text/html' });
+                    res.end('<h1>404 Not Found</h1>', 'utf-8');
+                } else {
+                    res.writeHead(500);
+                    res.end('Server Error: ' + error.code);
+                }
+            } else {
+                res.writeHead(200, { 'Content-Type': contentType });
+                res.end(content, 'utf-8');
+            }
+        });
     });
+    
+    if (!authenticated) {
+        res.writeHead(302, { 'Location': '/login' });
+        res.end();
+    }
 });
 
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ 
+    server,
+    verifyClient: (info, callback) => {
+        const cookies = parseCookies(info.req.headers.cookie);
+        const sessionId = cookies.session;
+        
+        if (!sessionId) {
+            callback(false, 401, 'Unauthorized');
+            return;
+        }
+        
+        const session = auth.verifySession(sessionId);
+        if (!session || !session.isAdmin) {
+            callback(false, 401, 'Unauthorized');
+            return;
+        }
+        
+        info.req.session = session;
+        callback(true);
+    }
+});
 
 const rooms = new Map();
 

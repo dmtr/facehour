@@ -37,6 +37,7 @@ class VideoChat {
             muteBtn: document.getElementById('mute-btn'),
             videoBtn: document.getElementById('video-btn'),
             leaveBtn: document.getElementById('leave-btn'),
+            logoutBtn: document.getElementById('logout-btn'),
             connectionStatus: document.getElementById('connection-status'),
             errorModal: document.getElementById('permission-error-modal'),
             errorTitle: document.getElementById('error-title'),
@@ -72,6 +73,7 @@ class VideoChat {
         this.elements.muteBtn.addEventListener('click', () => this.toggleAudio());
         this.elements.videoBtn.addEventListener('click', () => this.toggleVideo());
         this.elements.leaveBtn.addEventListener('click', () => this.leaveRoom());
+        this.elements.logoutBtn.addEventListener('click', () => this.logout());
         
         if (this.elements.retryPermissionBtn) {
             this.elements.retryPermissionBtn.addEventListener('click', () => this.retryPermission());
@@ -778,6 +780,21 @@ class VideoChat {
         this.elements.connectionStatus.className = `status ${status}`;
         this.elements.connectionStatus.textContent = 
             status.charAt(0).toUpperCase() + status.slice(1);
+    }
+
+    async logout() {
+        try {
+            await fetch('/logout', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+        } catch (error) {
+            console.error('Logout error:', error);
+        } finally {
+            window.location.href = '/login';
+        }
     }
 }
 

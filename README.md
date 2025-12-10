@@ -8,6 +8,7 @@ A simple peer-to-peer video chat application that allows two users to have a vid
 - 💬 Text messaging with chat history
 - 🎤 Mute/unmute audio
 - 📷 Turn video on/off
+- 🔐 **Admin-only authentication** for secure access
 - 📱 Mobile-friendly (Safari iOS optimized)
 - 🔒 Room-based connections (share room name to connect)
 - 🌐 Uses WebRTC for peer-to-peer connections
@@ -20,6 +21,7 @@ A simple peer-to-peer video chat application that allows two users to have a vid
 - Node.js (v14 or higher)
 - Modern web browser with WebRTC support
 - **HTTPS required for production** (mandatory for camera/microphone access on mobile browsers)
+- **SQLite** (for user authentication and session management)
 
 ## Mobile Browser Compatibility
 
@@ -46,7 +48,12 @@ For local testing with mobile devices:
 docker-compose up -d
 ```
 
-2. Open your browser and navigate to:
+2. Create the first admin user:
+```bash
+docker exec -it facehour node create-admin.js
+```
+
+3. Open your browser and navigate to:
 ```
 http://localhost:80
 ```
@@ -60,35 +67,94 @@ The app runs behind a Caddy reverse proxy for production-ready deployment.
 npm install
 ```
 
-2. Start the server:
+2. Create the first admin user:
+```bash
+node create-admin.js
+```
+
+Follow the prompts to create an admin account with username and password.
+
+3. Start the server:
 ```bash
 npm start
 ```
 
-3. Open your browser and navigate to:
+4. Open your browser and navigate to:
 ```
-http://localhost:8080
+http://localhost:9080
 ```
+
+## Authentication
+
+### Creating Admin Users
+
+FaceHour requires authentication for access. Only admin users can log in and use the video chat.
+
+**To create a new admin user:**
+
+```bash
+node create-admin.js
+```
+
+The tool will prompt you for:
+- Username (required, must be unique)
+- Password (minimum 6 characters)
+- Password confirmation
+
+**Example:**
+```
+=== FaceHour Admin User Creation ===
+
+Enter admin username: admin
+Enter password: ******
+Confirm password: ******
+
+✓ Admin user "admin" created successfully!
+```
+
+**Security Notes:**
+- Passwords are securely hashed using bcrypt before storage
+- Session tokens are cryptographically secure (64-character hex)
+- Sessions expire after 24 hours
+- Database file (`facehour.db`) stores user and session data
+- **Important:** Use HTTPS in production to protect credentials in transit
+
+### Logging In
+
+1. Navigate to the application URL
+2. You'll be automatically redirected to the login page
+3. Enter your admin username and password
+4. Click "Login" to access the video chat
+
+### Logging Out
+
+Click the "Logout" button in the top-right corner of the application to end your session.
 
 ## How to Use
 
-1. **Join a Room:**
+1. **Login:**
+   - Navigate to the application
+   - Enter your admin username and password
+   - Click "Login" to authenticate
+
+2. **Join a Room:**
    - The app auto-joins a default room on page load
    - Alternatively, enter a custom room name (e.g., "my-meeting-room")
    - Optionally enter your name
    - Click "Join Room" (or wait for auto-join)
    - Grant camera and microphone permissions when prompted
 
-2. **Connect with Another User:**
-   - Share the same room name with another user
+3. **Connect with Another User:**
+   - Share the same room name with another admin user
    - Both users should join the same room
    - Video connection will establish automatically
 
-3. **During the Call:**
+4. **During the Call:**
    - Use the microphone button to mute/unmute audio
    - Use the video button to turn camera on/off
    - Type messages in the text input to chat
    - Click "Leave" to exit the room
+   - Click "Logout" to end your session
 
 ## Technical Details
 
@@ -106,6 +172,8 @@ http://localhost:8080
 ### Architecture
 - **Frontend:** Plain HTML, CSS, and JavaScript (no frameworks)
 - **Backend:** Node.js HTTP server + WebSocket server
+- **Database:** SQLite for user and session management
+- **Authentication:** Bcrypt password hashing, session-based auth with 24-hour expiry
 - **Signaling:** WebSocket-based signaling for WebRTC negotiation
 - **Media:** WebRTC for peer-to-peer audio/video streaming
 
@@ -166,8 +234,11 @@ For production deployment without Docker:
 5. **Security Considerations:**
    - Use strong SSL/TLS certificates
    - Implement rate limiting for WebSocket connections
-   - Consider adding authentication for room access
+   - ✅ **Admin authentication implemented** - only authorized users can access
    - Monitor for abuse and implement room expiration
+   - **Database security:** Ensure `facehour.db` file has appropriate file permissions
+   - **Password policy:** Enforce strong passwords (minimum 6 characters currently)
+   - **Session management:** Sessions auto-expire after 24 hours
 
 ### Local HTTPS Setup for Testing
 
