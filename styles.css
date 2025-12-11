@@ -593,3 +593,39 @@ video {
         padding: 10px 16px;
     }
 }
+
+.btn-invite {
+    padding: 8px 16px;
+    background: #10b981;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-invite:hover {
+    background: #059669;
+}
+
+.invite-link-container {
+    display: flex;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.invite-link-container input {
+    flex: 1;
+    padding: 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: monospace;
+}
+
+.invite-link-container input:focus {
+    outline: none;
+    border-color: #667eea;
+}

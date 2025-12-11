@@ -48,7 +48,12 @@ class VideoChat {
             retryPermissionBtn: document.getElementById('retry-permission-btn'),
             closeErrorBtn: document.getElementById('close-error-btn'),
             httpsWarning: document.getElementById('https-warning'),
-            partialPermissionNotice: document.getElementById('partial-permission-notice')
+            partialPermissionNotice: document.getElementById('partial-permission-notice'),
+            createInviteBtn: document.getElementById('create-invite-btn'),
+            inviteModal: document.getElementById('invite-modal'),
+            inviteLinkInput: document.getElementById('invite-link-input'),
+            copyInviteBtn: document.getElementById('copy-invite-btn'),
+            closeInviteBtn: document.getElementById('close-invite-btn')
         };
     }
 
@@ -74,6 +79,16 @@ class VideoChat {
         this.elements.videoBtn.addEventListener('click', () => this.toggleVideo());
         this.elements.leaveBtn.addEventListener('click', () => this.leaveRoom());
         this.elements.logoutBtn.addEventListener('click', () => this.logout());
+        
+        if (this.elements.createInviteBtn) {
+            this.elements.createInviteBtn.addEventListener('click', () => this.createInviteLink());
+        }
+        if (this.elements.copyInviteBtn) {
+            this.elements.copyInviteBtn.addEventListener('click', () => this.copyInviteLink());
+        }
+        if (this.elements.closeInviteBtn) {
+            this.elements.closeInviteBtn.addEventListener('click', () => this.closeInviteModal());
+        }
         
         if (this.elements.retryPermissionBtn) {
             this.elements.retryPermissionBtn.addEventListener('click', () => this.retryPermission());
@@ -795,6 +810,50 @@ class VideoChat {
         } finally {
             window.location.href = '/login';
         }
+    }
+
+    async createInviteLink() {
+        try {
+            const response = await fetch('/api/create-invite', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error('Failed to create invite link');
+            }
+            
+            const data = await response.json();
+            if (data.success) {
+                this.elements.inviteLinkInput.value = data.inviteUrl;
+                this.elements.inviteModal.classList.remove('hidden');
+            }
+        } catch (error) {
+            console.error('Error creating invite link:', error);
+            alert('Failed to create invite link. Please try again.');
+        }
+    }
+
+    copyInviteLink() {
+        this.elements.inviteLinkInput.select();
+        this.elements.inviteLinkInput.setSelectionRange(0, 99999);
+        
+        navigator.clipboard.writeText(this.elements.inviteLinkInput.value).then(() => {
+            const originalText = this.elements.copyInviteBtn.textContent;
+            this.elements.copyInviteBtn.textContent = 'Copied!';
+            setTimeout(() => {
+                this.elements.copyInviteBtn.textContent = originalText;
+            }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy:', err);
+            alert('Failed to copy to clipboard. Please copy manually.');
+        });
+    }
+
+    closeInviteModal() {
+        this.elements.inviteModal.classList.add('hidden');
     }
 }
 

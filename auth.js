@@ -91,6 +91,91 @@ const auth = {
         const stmt = db.prepare(`SELECT COUNT(*) as count FROM users WHERE is_admin = 1`);
         const result = stmt.get();
         return result.count > 0;
+    },
+
+    createInviteLink(adminUserId) {
+        const linkId = crypto.randomBytes(16).toString('hex');
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 1);
+        
+        const stmt = db.prepare(`
+            INSERT INTO invite_links (id, created_by, expires_at) 
+            VALUES (?, ?, ?)
+        `);
+        
+        stmt.run(linkId, adminUserId, expiresAt.toISOString());
+        return linkId;
+    },
+
+    verifyInviteLink(linkId) {
+        const stmt = db.prepare(`
+            SELECT id, expires_at, used
+            FROM invite_links
+            WHERE id = ? AND expires_at > datetime('now') AND used = 0
+        `);
+        
+        const link = stmt.get(linkId);
+        return link ? true : false;
+    },
+
+    markInviteLinkUsed(linkId) {
+        const stmt = db.prepare(`UPDATE invite_links SET used = 1 WHERE id = ?`);
+        stmt.run(linkId);
+    },
+
+    createGuestSession(linkId) {
+        const sessionId = crypto.randomBytes(32).toString('hex');
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + SESSION_DURATION_HOURS);
+        
+        const stmt = db.prepare(`
+            INSERT INTO sessions (id, user_id, expires_at) 
+            VALUES (?, -1, ?)
+        `);
+        
+        stmt.run(sessionId, expiresAt.toISOString());
+        this.markInviteLinkUsed(linkId);
+        return sessionId;
+    },
+
+    verifySessionWithGuest(sessionId) {
+        const stmt = db.prepare(`
+            SELECT s.id, s.user_id
+            FROM sessions s
+            WHERE s.id = ? AND s.expires_at > datetime('now')
+        `);
+        
+        const session = stmt.get(sessionId);
+        if (!session) {
+            return null;
+        }
+        
+        if (session.user_id === -1) {
+            return {
+                sessionId: session.id,
+                userId: -1,
+                username: 'guest',
+                isAdmin: false
+            };
+        }
+        
+        const userStmt = db.prepare(`
+            SELECT u.username, u.is_admin
+            FROM users u
+            WHERE u.id = ?
+        `);
+        
+        const user = userStmt.get(session.user_id);
+        if (!user) {
+            return null;
+        }
+        
+        return {
+            sessionId: session.id,
+            userId: session.user_id,
+            username: user.username,
+            isAdmin: user.is_admin === 1
+        };
     }
 };
 

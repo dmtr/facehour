@@ -18,7 +18,24 @@
         }
     }
 
-    
+    handle /api* {
+        reverse_proxy facehour:9080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+    handle /invite* {
+        reverse_proxy facehour:9080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+
     handle {
         root * /srv
         file_server

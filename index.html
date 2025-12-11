@@ -13,6 +13,7 @@
             <h1>FaceHour</h1>
             <div class="header-controls">
                 <div id="connection-status" class="status disconnected">Disconnected</div>
+                <button id="create-invite-btn" class="btn-invite">Create Invite Link</button>
                 <button id="logout-btn" class="btn-logout">Logout</button>
             </div>
         </header>
@@ -95,6 +96,19 @@
 
     <!-- Partial Permission Notice -->
     <div id="partial-permission-notice" class="partial-notice hidden" role="status" aria-live="polite"></div>
+
+    <!-- Invite Link Modal -->
+    <div id="invite-modal" class="modal hidden" role="dialog" aria-labelledby="invite-title" aria-modal="true">
+        <div class="modal-content" role="document">
+            <h2 id="invite-title">Invite Link Created</h2>
+            <p>Share this link with someone to let them join without a password. The link expires in 1 hour.</p>
+            <div class="invite-link-container">
+                <input type="text" id="invite-link-input" readonly>
+                <button id="copy-invite-btn" class="btn-primary">Copy</button>
+            </div>
+            <button id="close-invite-btn" class="btn-secondary">Close</button>
+        </div>
+    </div>
 
     <script src="app.js"></script>
 </body>

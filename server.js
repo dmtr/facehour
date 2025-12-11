@@ -44,8 +44,8 @@ function requireAuth(req, res, callback) {
         return false;
     }
     
-    const session = auth.verifySession(sessionId);
-    if (!session || !session.isAdmin) {
+    const session = auth.verifySessionWithGuest(sessionId);
+    if (!session) {
         return false;
     }
     
@@ -100,6 +100,67 @@ const server = http.createServer((req, res) => {
             'Set-Cookie': 'session=; HttpOnly; Path=/; Max-Age=0'
         });
         res.end(JSON.stringify({ success: true }));
+        return;
+    }
+    
+    // Create invite link - POST /api/create-invite
+    if (pathname === '/api/create-invite' && req.method === 'POST') {
+        const sessionId = getSessionFromRequest(req);
+        if (!sessionId) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Unauthorized' }));
+            return;
+        }
+        
+        const session = auth.verifySession(sessionId);
+        if (!session || !session.isAdmin) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Admin access required' }));
+            return;
+        }
+        
+        const linkId = auth.createInviteLink(session.userId);
+        const protocol = req.headers['x-forwarded-proto'] || 'http';
+        const host = req.headers.host;
+        const inviteUrl = `${protocol}://${host}/invite/${linkId}`;
+        
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, inviteUrl, linkId }));
+        return;
+    }
+    
+    // Login with invite link - GET /invite/:linkId
+    if (pathname.startsWith('/invite/')) {
+        const linkId = pathname.substring('/invite/'.length);
+        
+        if (auth.verifyInviteLink(linkId)) {
+            const sessionId = auth.createGuestSession(linkId);
+            const isSecure = req.headers['x-forwarded-proto'] === 'https';
+            
+            res.writeHead(302, { 
+                'Location': '/facehour/',
+                'Set-Cookie': `session=${sessionId}; HttpOnly; Path=/; Max-Age=86400${isSecure ? '; Secure' : ''}`
+            });
+            res.end();
+        } else {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Invalid Invite Link</title>
+                    <link rel="stylesheet" href="/login.css">
+                </head>
+                <body>
+                    <div class="login-container">
+                        <h1>FaceHour</h1>
+                        <p>This invite link is invalid or has expired.</p>
+                        <a href="/login" class="btn">Go to Login</a>
+                    </div>
+                </body>
+                </html>
+            `);
+        }
         return;
     }
     
@@ -178,8 +239,8 @@ const wss = new WebSocket.Server({
             return;
         }
         
-        const session = auth.verifySession(sessionId);
-        if (!session || !session.isAdmin) {
+        const session = auth.verifySessionWithGuest(sessionId);
+        if (!session) {
             callback(false, 401, 'Unauthorized');
             return;
         }
