@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
             
             if (response.ok) {
-                window.location.href = '/facehour/';
+                window.location.href = '/';
             } else {
                 showError(data.error || 'Login failed. Please check your credentials.');
             }

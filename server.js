@@ -40,6 +40,7 @@ function getSessionFromRequest(req) {
 
 function requireAuth(req, res, callback) {
     const sessionId = getSessionFromRequest(req);
+    console.log('Session ID from request:', sessionId);	
     if (!sessionId) {
         return false;
     }
@@ -79,6 +80,7 @@ const server = http.createServer((req, res) => {
                     'Content-Type': 'application/json',
                     'Set-Cookie': `session=${sessionId}; HttpOnly; Path=/; Max-Age=86400${isSecure ? '; Secure' : ''}`
                 });
+
                 res.end(JSON.stringify({ success: true, username: user.username }));
             } catch (error) {
                 res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -131,6 +133,7 @@ const server = http.createServer((req, res) => {
     
     // Login with invite link - GET /invite/:linkId
     if (pathname.startsWith('/invite/')) {
+	console.log('Invite link accessed:', pathname);
         const linkId = pathname.substring('/invite/'.length);
         
         if (auth.verifyInviteLink(linkId)) {
@@ -138,7 +141,7 @@ const server = http.createServer((req, res) => {
             const isSecure = req.headers['x-forwarded-proto'] === 'https';
             
             res.writeHead(302, { 
-                'Location': '/facehour/',
+                'Location': '/',
                 'Set-Cookie': `session=${sessionId}; HttpOnly; Path=/; Max-Age=86400${isSecure ? '; Secure' : ''}`
             });
             res.end();
