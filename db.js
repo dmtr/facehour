@@ -28,6 +28,16 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)
 db.exec(`CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
 
 db.exec(`
+    CREATE TABLE IF NOT EXISTS guest_sessions (
+        id TEXT PRIMARY KEY,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL
+    )
+`);
+
+db.exec(`CREATE INDEX IF NOT EXISTS idx_guest_sessions_expires ON guest_sessions(expires_at)`);
+
+db.exec(`
     CREATE TABLE IF NOT EXISTS invite_links (
         id TEXT PRIMARY KEY,
         created_by INTEGER NOT NULL,

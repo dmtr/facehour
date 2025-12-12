@@ -255,7 +255,9 @@ const wss = new WebSocket.Server({
 
 const rooms = new Map();
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, request) => {
+    // Attach session information from the HTTP upgrade request
+    ws.session = request && request.session ? request.session : null;
     console.log('Client connected');
     let currentRoom = null;
     let clientName = 'Anonymous';
@@ -267,7 +269,7 @@ wss.on('connection', (ws) => {
             switch (data.type) {
                 case 'join':
                     currentRoom = data.room;
-                    clientName = data.name || 'Anonymous';
+                    clientName = data.name || (ws.session && ws.session.username) || 'Anonymous';
                     
                     if (!rooms.has(currentRoom)) {
                         rooms.set(currentRoom, []);

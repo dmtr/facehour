@@ -127,55 +127,56 @@ const auth = {
         const sessionId = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date();
         expiresAt.setHours(expiresAt.getHours() + SESSION_DURATION_HOURS);
-        
+
+        // Store guest sessions in the dedicated guest_sessions table
         const stmt = db.prepare(`
-            INSERT INTO sessions (id, user_id, expires_at) 
-            VALUES (?, -1, ?)
+            INSERT INTO guest_sessions (id, expires_at)
+            VALUES (?, ?)
         `);
-        
         stmt.run(sessionId, expiresAt.toISOString());
         this.markInviteLinkUsed(linkId);
         return sessionId;
     },
 
     verifySessionWithGuest(sessionId) {
-        const stmt = db.prepare(`
+        // First attempt to find a regular session (linked to a user)
+        let stmt = db.prepare(`
             SELECT s.id, s.user_id
             FROM sessions s
             WHERE s.id = ? AND s.expires_at > datetime('now')
         `);
-        
-        const session = stmt.get(sessionId);
-        if (!session) {
-            return null;
+        let session = stmt.get(sessionId);
+        if (session && session.user_id != null) {
+            const userStmt = db.prepare(`
+                SELECT u.username, u.is_admin
+                FROM users u
+                WHERE u.id = ?
+            `);
+            const user = userStmt.get(session.user_id);
+            if (user) {
+                return {
+                    sessionId: session.id,
+                    userId: session.user_id,
+                    username: user.username,
+                    isAdmin: user.is_admin === 1
+                };
+            }
+            return null; // user reference missing
         }
-        
-        if (session.user_id === -1) {
+        // If not found, check guest_sessions table
+        stmt = db.prepare(`
+            SELECT id FROM guest_sessions WHERE id = ? AND expires_at > datetime('now')
+        `);
+        const guest = stmt.get(sessionId);
+        if (guest) {
             return {
-                sessionId: session.id,
-                userId: -1,
+                sessionId: guest.id,
+                userId: null,
                 username: 'guest',
                 isAdmin: false
             };
         }
-        
-        const userStmt = db.prepare(`
-            SELECT u.username, u.is_admin
-            FROM users u
-            WHERE u.id = ?
-        `);
-        
-        const user = userStmt.get(session.user_id);
-        if (!user) {
-            return null;
-        }
-        
-        return {
-            sessionId: session.id,
-            userId: session.user_id,
-            username: user.username,
-            isAdmin: user.is_admin === 1
-        };
+        return null;
     }
 };
 
