@@ -72,6 +72,7 @@ async function main() {
         
         const user = auth.createUser(username.trim(), password, true);
         console.log(`\n✓ Admin user "${user.username}" created successfully!`);
+        process.exit(0);
         
     } catch (error) {
         console.error(`\nError: ${error.message}`);

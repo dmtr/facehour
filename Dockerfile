@@ -9,7 +9,7 @@ COPY package*.json ./
 
 RUN npm ci --only=production
 
-COPY . .
+COPY src/* ./
 
 # Clean up build dependencies to reduce image size
 RUN apk del python3 make g++
